@@ -96,7 +96,7 @@ VS Code の表示言語に自動追従します。既定の英語に加え、日
 
 ## コントリビュート・サポート
 
-バグ報告や機能要望は [Issue](https://github.com/noritaka1166/vscode-path-copy/issues) へお願いします。ローカル開発やパッケージ作成の手順は [リポジトリ](https://github.com/noritaka1166/vscode-path-copy) にあります。
+バグ報告や機能要望は [Issue](https://github.com/noritaka1166/vscode-path-copy/issues) へお願いします。ローカル開発やパッケージ作成の手順は [貢献ガイド](CONTRIBUTING.md#日本語) にあります。
 
 ## ライセンス
 

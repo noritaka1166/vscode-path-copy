@@ -96,7 +96,7 @@ Path Copy follows your VS Code display language. English is the default, with Ja
 
 ## Contributing and support
 
-Bug reports and feature requests are welcome in the [issue tracker](https://github.com/noritaka1166/vscode-path-copy/issues). See the [repository](https://github.com/noritaka1166/vscode-path-copy) for local development and packaging instructions.
+Bug reports and feature requests are welcome in the [issue tracker](https://github.com/noritaka1166/vscode-path-copy/issues). See the [contributing guide](CONTRIBUTING.md) for local development and packaging instructions.
 
 ## License
 
