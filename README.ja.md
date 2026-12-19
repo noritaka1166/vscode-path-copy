@@ -48,7 +48,7 @@ Explorer で複数のファイルやフォルダーを選択すると、**パス
 
 既定では、`git@github.com:owner/repository.git` のような SSH リモートを、共有しやすい `https://github.com/owner/repository` のようなブラウザー URL に変換します。
 
-Git に設定されたリモート URL をそのままコピーするには、次を設定してください。
+Git リモートの形式（例：`git@github.com:owner/repository.git`）を維持するには、次を設定してください。プレビューやコピーの前に HTTP(S) のユーザー名、パスワード、URL のクエリとフラグメントを除去します。SSH のユーザー名は維持します。リポジトリのパス自体に含まれる秘密情報は検出できません。
 
 ```json
 {

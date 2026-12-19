@@ -13,7 +13,7 @@
   "command.copyRelativePathsLines": "Copier les chemins relatifs (lignes)",
   "command.copyRelativePathsJson": "Copier les chemins relatifs au format JSON",
   "command.copyRelativePathsMarkdown": "Copier les chemins relatifs comme liste Markdown",
-  "configuration.remoteUrlFormat.markdownDescription": "Format utilisé par **Copier l’URL du dépôt**. `https` convertit les remotes SSH courants en URL HTTPS adaptées au navigateur ; `preserve` copie le remote Git tel qu’il est configuré.",
+  "configuration.remoteUrlFormat.markdownDescription": "Format utilisé par **Copier l’URL du dépôt**. `https` convertit les remotes SSH courants en URL HTTPS adaptées au navigateur ; `preserve` conserve le format mais supprime les identifiants HTTP(S), les paramètres de requête et les fragments.",
   "configuration.remoteName.description": "Nom du remote Git utilisé pour copier l’URL du dépôt.",
   "configuration.copyTemplates.markdownDescription": "Entrées personnalisées affichées dans **Copier le chemin ou l’URL du dépôt…**. Chaque entrée nécessite `name` et `template`. Variables prises en charge : `${absolutePath}`, `${fileName}`, `${path}`, `${workspacePath}`, `${repositoryPath}`, `${repoUrl}`, `${commit}`, `${line}` et `${endLine}`. `${path}` est relatif au dépôt lorsqu’il est disponible, sinon à l’espace de travail. Les modèles nécessitant des informations Git, d’espace de travail ou de ligne indisponibles sont masqués."
 }

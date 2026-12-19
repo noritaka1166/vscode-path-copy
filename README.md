@@ -48,7 +48,7 @@ When several files or folders are selected in the Explorer, **Copy Path or Repos
 
 By default, SSH remotes such as `git@github.com:owner/repository.git` become shareable browser URLs such as `https://github.com/owner/repository`.
 
-To copy the configured Git remote without changing it:
+To keep the Git remote format (such as `git@github.com:owner/repository.git`), use the setting below. Before previewing or copying a URL, Path Copy removes HTTP(S) usernames, passwords, query strings and fragments. SSH usernames are retained. Secrets embedded in repository paths are not detected.
 
 ```json
 {

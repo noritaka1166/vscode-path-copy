@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   relativePath,
+  sanitizeRemote,
   toBrowserUrl,
   toMarkdownLink,
   toPermanentGitUrl,
@@ -108,4 +109,20 @@ test('trailing remote slashes do not create duplicate permalink separators', () 
     toPermanentGitUrl('https://github.com/org/project///', 'abc', 'src/index.js'),
     'https://github.com/org/project/blob/abc/src/index.js'
   );
+});
+
+test('remote sanitization removes credentials and URL parameters while retaining SSH logins', () => {
+  for (const [remote, expected] of [
+    ['https://token@example.org/a.git', 'https://example.org/a.git'],
+    ['http://alice:p%40ss@example.org:8080/a.git?key=x#y', 'http://example.org:8080/a.git'],
+    ['ssh://git:password@example.org:2222/a.git', 'ssh://git@example.org:2222/a.git'],
+    ['git@example.org:org/a.git?token=x', 'git@example.org:org/a.git'],
+    ['example.org:org/a.git?token=x', 'example.org:org/a.git'],
+    ['alice:password@example.org:org/a.git', undefined],
+    ['/srv/local.git', '/srv/local.git'],
+    ['https:/token@example.org/a.git', undefined],
+    ['https://token@bad host/a.git', undefined]
+  ]) {
+    assert.equal(sanitizeRemote(remote), expected);
+  }
 });

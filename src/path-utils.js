@@ -9,6 +9,33 @@ function relativePath(rootPath, targetPath) {
   return toPosixPath(relative || '.');
 }
 
+function sanitizeRemote(remoteUrl) {
+  const value = remoteUrl.trim();
+  // Keep local paths intact. SCP-style SSH remotes may include a login name.
+  if (!value.includes('://') && !/^https?:/i.test(value)) {
+    if (/^[^/:]+:[^/]*@[^/]+:/.test(value)) {
+      return undefined;
+    }
+    return /^[^/:\\]+:(?![/\\])/.test(value) ? value.split(/[?#]/, 1)[0] : value;
+  }
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+    return undefined;
+  }
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  url.password = '';
+  if (url.protocol !== 'ssh:') {
+    url.username = '';
+  }
+  url.search = '';
+  url.hash = '';
+  return url.href;
+}
+
 function toBrowserUrl(remoteUrl) {
   const value = remoteUrl.trim();
 
@@ -107,6 +134,7 @@ function stripTrailingSlashes(value) {
 
 module.exports = {
   relativePath,
+  sanitizeRemote,
   toBrowserUrl,
   toMarkdownLink,
   toPermanentGitUrl,

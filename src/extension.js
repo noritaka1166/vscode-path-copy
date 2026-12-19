@@ -4,6 +4,7 @@ const { promisify } = require('node:util');
 const vscode = require('vscode');
 const {
   relativePath,
+  sanitizeRemote,
   toBrowserUrl,
   toMarkdownLink,
   toPermanentGitUrl,
@@ -92,12 +93,7 @@ function activate(context) {
 
   register('pathCopy.copyRepositoryUrl', async (resource) => {
     const root = await gitRoot(resource);
-    const config = vscode.workspace.getConfiguration('pathCopy');
-    const remoteName = config.get('remoteName', 'origin');
-    const remote = await git(root, ['remote', 'get-url', remoteName]);
-    const url =
-      config.get('remoteUrlFormat', 'https') === 'preserve' ? remote : toBrowserUrl(remote);
-    await copy(t('Repository URL'), url);
+    await copy(t('Repository URL'), await repositoryUrl(root));
   });
 
   register('pathCopy.copyPermanentGitLink', async (resource) => {
@@ -291,15 +287,9 @@ async function templateVariables(resource, workspaceFolder, repositoryRoot, requ
   if (!repositoryRoot) {
     return variables;
   }
-  const config = vscode.workspace.getConfiguration('pathCopy');
   if (requiredVariables.has('repoUrl')) {
     try {
-      const remote = await git(repositoryRoot, [
-        'remote',
-        'get-url',
-        config.get('remoteName', 'origin')
-      ]);
-      variables.repoUrl = toBrowserUrl(remote);
+      variables.repoUrl = toBrowserUrl(await gitRemote(repositoryRoot));
     } catch {
       // Templates that require the remote URL remain hidden when it cannot be resolved.
     }
@@ -409,11 +399,24 @@ async function markdownLinkRoot(resource) {
   );
 }
 
+async function gitRemote(root) {
+  const name = vscode.workspace.getConfiguration('pathCopy').get('remoteName', 'origin');
+  const remote = sanitizeRemote(await git(root, ['remote', 'get-url', name]));
+  if (!remote) {
+    throw new Error(t('Invalid Git remote URL.'));
+  }
+  return remote;
+}
+
+async function repositoryUrl(root) {
+  const remote = await gitRemote(root);
+  const format = vscode.workspace.getConfiguration('pathCopy').get('remoteUrlFormat', 'https');
+  return format === 'preserve' ? remote : toBrowserUrl(remote);
+}
+
 async function findRepositoryUrl(root) {
   try {
-    const config = vscode.workspace.getConfiguration('pathCopy');
-    const remote = await git(root, ['remote', 'get-url', config.get('remoteName', 'origin')]);
-    return config.get('remoteUrlFormat', 'https') === 'preserve' ? remote : toBrowserUrl(remote);
+    return await repositoryUrl(root);
   } catch {
     return undefined;
   }
@@ -428,8 +431,7 @@ async function findPermanentGitLink(resource, root) {
 }
 
 async function permanentGitLink(resource, root) {
-  const config = vscode.workspace.getConfiguration('pathCopy');
-  const remote = await git(root, ['remote', 'get-url', config.get('remoteName', 'origin')]);
+  const remote = await gitRemote(root);
   const revision = await git(root, ['rev-parse', 'HEAD']);
   const stat = await vscode.workspace.fs.stat(resource);
   const lineRange = isDirectory(stat.type) ? undefined : selectedLineRange(resource);

@@ -52,13 +52,13 @@ function run(command, ...args) {
 }
 
 const remote = 'git@github.com:org/project.git';
-function initRepo() {
+function initRepo(remoteUrl = remote) {
   const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
   git('init', '-q');
   fs.writeFileSync(file.fsPath, 'one\ntwo\nthree\nfour\n');
   git('add', 'app.js');
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'init');
-  git('remote', 'add', 'origin', remote);
+  git('remote', 'add', 'origin', remoteUrl);
   return git('rev-parse', 'HEAD');
 }
 
@@ -207,4 +207,39 @@ test('outside Git the picker keeps workspace templates and omits repository item
   assert.deepEqual(state.writes, []);
   assert.ok(!picker.disposed);
   picker.hide();
+});
+
+test('remote credentials never reach the clipboard, picker, tooltip or template', async () => {
+  const sha = initRepo(
+    'https://secret-user:secret-pass@github.com/org/project.git?token=secret-key#secret-id'
+  );
+  const base = 'https://github.com/org/project';
+  state.config.copyTemplates = [{ name: 'Review', template: `\${repoUrl}/review` }];
+  await run('copyRepositoryUrl', file);
+  state.config.remoteUrlFormat = 'preserve';
+  await run('copyRepositoryUrl', file);
+  await run('copyPermanentGitLink', file);
+  await run('showCopyPicker', file);
+  const { items } = state.picker;
+  assert.doesNotMatch(JSON.stringify(items), /secret/);
+  assert.equal(items.find((item) => item.label === 'Review').value, `${base}/review`);
+  const item = items.find((item) => item.label === 'Repository URL');
+  await state.picker.click({ item });
+  assert.deepEqual(state.writes, [
+    base,
+    `${base}.git`,
+    `${base}/blob/${sha}/app.js`,
+    `${base}.git`
+  ]);
+  assert.deepEqual(state.errors, []);
+});
+
+test('malformed URLs are not copied or echoed in errors', async () => {
+  initRepo('https://secret@bad host/project.git');
+  state.config.remoteUrlFormat = 'preserve';
+  await run('copyRepositoryUrl', file);
+  await run('showCopyPicker', file);
+  assert.deepEqual(state.writes, []);
+  assert.deepEqual(state.errors, ['Path Copy: Invalid Git remote URL.']);
+  assert.doesNotMatch(JSON.stringify(state.picker.items), /secret/);
 });
