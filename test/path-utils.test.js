@@ -10,7 +10,7 @@ const {
   toCodePosition,
   templatePlaceholders,
   renderTemplate
-} = require('../src/path-utils');
+} = require('../dist/path-utils');
 
 test('relativePath returns a slash-separated relative path', () => {
   assert.equal(relativePath('/project', '/project/src/index.js'), 'src/index.js');

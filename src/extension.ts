@@ -1,18 +1,32 @@
-const path = require('node:path');
-const { execFile } = require('node:child_process');
-const { promisify } = require('node:util');
-const vscode = require('vscode');
-const {
+import { execFile } from 'node:child_process';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import vscode from 'vscode';
+import {
   relativePath,
+  renderTemplate,
   sanitizeRemote,
-  toBrowserUrl,
-  toMarkdownLink,
-  toPermanentGitUrl,
-  toPathList,
-  toCodePosition,
+  type TemplateVariables,
   templatePlaceholders,
-  renderTemplate
-} = require('./path-utils');
+  toBrowserUrl,
+  toCodePosition,
+  toMarkdownLink,
+  toPathList,
+  toPermanentGitUrl
+} from './path-utils';
+
+interface CopyItem extends vscode.QuickPickItem {
+  value?: string;
+  confirm?: () => Promise<boolean>;
+}
+
+interface Repository {
+  root: string;
+  remote: string;
+  commit: string;
+}
+
+type Handler<T> = (resource: T) => Promise<void>;
 
 const execFileAsync = promisify(execFile);
 const t = vscode.l10n.t;
@@ -28,10 +42,14 @@ const TEMPLATE_VARIABLES = new Set([
   'endLine'
 ]);
 
-function activate(context) {
-  const register = (command, handler, resourceResolver = resolveResource) => {
+export function activate(context: vscode.ExtensionContext) {
+  const registerWith = <T>(
+    command: string,
+    handler: Handler<T>,
+    resourceResolver: (args: unknown[]) => T
+  ) => {
     context.subscriptions.push(
-      vscode.commands.registerCommand(command, async (...args) => {
+      vscode.commands.registerCommand(command, async (...args: unknown[]) => {
         try {
           await handler(resourceResolver(args));
         } catch (error) {
@@ -42,11 +60,14 @@ function activate(context) {
     );
   };
 
+  const register = (command: string, handler: Handler<vscode.Uri>) =>
+    registerWith(command, handler, resolveResource);
+
   register('pathCopy.copyAbsolutePath', async (resource) => {
     await copy(t('Absolute Path'), resource.fsPath);
   });
 
-  register(
+  registerWith(
     'pathCopy.showCopyPicker',
     async (resources) => {
       if (resources.length > 1) {
@@ -102,7 +123,7 @@ function activate(context) {
     await copyItem(await permanentGitItem(resource, { root, remote, commit }));
   });
 
-  register(
+  registerWith(
     'pathCopy.copyRelativePathsLines',
     async (resources) => {
       await copy(
@@ -113,7 +134,7 @@ function activate(context) {
     resolveResources
   );
 
-  register(
+  registerWith(
     'pathCopy.copyRelativePathsJson',
     async (resources) => {
       await copy(t('Relative Paths (JSON)'), toPathList(workspaceRelativePaths(resources), 'json'));
@@ -121,7 +142,7 @@ function activate(context) {
     resolveResources
   );
 
-  register(
+  registerWith(
     'pathCopy.copyRelativePathsMarkdown',
     async (resources) => {
       await copy(
@@ -133,11 +154,11 @@ function activate(context) {
   );
 }
 
-async function showCopyPicker(resource) {
+async function showCopyPicker(resource: vscode.Uri) {
   await showPicker(await createCopyItems(resource));
 }
 
-async function showBatchCopyPicker(resources) {
+async function showBatchCopyPicker(resources: vscode.Uri[]) {
   const relativePaths = workspaceRelativePaths(resources);
   await showPicker([
     pickerItem(t('Relative Paths (Lines)'), toPathList(relativePaths, 'lines')),
@@ -146,14 +167,14 @@ async function showBatchCopyPicker(resources) {
   ]);
 }
 
-async function showPicker(items) {
-  const quickPick = vscode.window.createQuickPick();
+async function showPicker(items: CopyItem[]) {
+  const quickPick = vscode.window.createQuickPick<CopyItem>();
   quickPick.title = t('Copy');
   quickPick.placeholder = t('Select a value to copy');
   quickPick.matchOnDescription = true;
   quickPick.items = items;
 
-  const choose = async (item) => {
+  const choose = async (item: CopyItem | undefined) => {
     if (!item?.value) {
       return;
     }
@@ -161,7 +182,9 @@ async function showPicker(items) {
     try {
       await copyItem(item);
     } catch (error) {
-      vscode.window.showErrorMessage(`Path Copy: ${error.message}`);
+      vscode.window.showErrorMessage(
+        `Path Copy: ${error instanceof Error ? error.message : String(error)}`
+      );
     }
   };
   const disposables = [
@@ -178,8 +201,8 @@ async function showPicker(items) {
   quickPick.show();
 }
 
-async function createCopyItems(resource) {
-  const items = [
+async function createCopyItems(resource: vscode.Uri) {
+  const items: CopyItem[] = [
     pickerItem(t('Absolute Path'), resource.fsPath),
     pickerItem(t('File Name'), path.basename(resource.fsPath)),
     { label: t('Path'), kind: vscode.QuickPickItemKind.Separator }
@@ -232,7 +255,13 @@ async function createCopyItems(resource) {
   }
   if (repository.remote && repository.commit) {
     try {
-      items.push(await permanentGitItem(resource, repository));
+      items.push(
+        await permanentGitItem(resource, {
+          root: repositoryRoot,
+          remote: repository.remote,
+          commit: repository.commit
+        })
+      );
     } catch {
       // Other copy options remain available when the path cannot be linked.
     }
@@ -241,15 +270,23 @@ async function createCopyItems(resource) {
 }
 
 // A missing remote and an unborn HEAD each disable only the items that need them.
-async function pickerRepository(root) {
+async function pickerRepository(root: string | undefined): Promise<Partial<Repository>> {
   if (!root) {
     return {};
   }
   const [remote, commit] = await Promise.allSettled([gitRemote(root), gitHead(root)]);
-  return { root, remote: remote.value, commit: commit.value };
+  return {
+    root,
+    remote: remote.status === 'fulfilled' ? remote.value : undefined,
+    commit: commit.status === 'fulfilled' ? commit.value : undefined
+  };
 }
 
-function createTemplateItems(resource, workspaceFolder, repository) {
+function createTemplateItems(
+  resource: vscode.Uri,
+  workspaceFolder: vscode.WorkspaceFolder | undefined,
+  repository: Partial<Repository>
+) {
   const templates = configuredTemplates();
   if (!templates.length) {
     return [];
@@ -260,8 +297,8 @@ function createTemplateItems(resource, workspaceFolder, repository) {
     .map((template) => pickerItem(template.name, renderTemplate(template.template, variables)));
 }
 
-function configuredTemplates() {
-  const templates = vscode.workspace.getConfiguration('pathCopy').get('copyTemplates', []);
+function configuredTemplates(): { name: string; template: string }[] {
+  const templates = vscode.workspace.getConfiguration('pathCopy').get<unknown>('copyTemplates', []);
   if (!Array.isArray(templates)) {
     return [];
   }
@@ -274,7 +311,11 @@ function configuredTemplates() {
   );
 }
 
-function templateVariables(resource, workspaceFolder, { root: repositoryRoot, remote, commit }) {
+function templateVariables(
+  resource: vscode.Uri,
+  workspaceFolder: vscode.WorkspaceFolder | undefined,
+  { root: repositoryRoot, remote, commit }: Partial<Repository>
+) {
   const workspacePath = workspaceFolder
     ? relativePath(workspaceFolder.uri.fsPath, resource.fsPath)
     : undefined;
@@ -293,13 +334,13 @@ function templateVariables(resource, workspaceFolder, { root: repositoryRoot, re
   };
 }
 
-function canRenderTemplate(template, variables) {
+function canRenderTemplate(template: string, variables: TemplateVariables) {
   return templatePlaceholders(template).every(
     (placeholder) => !TEMPLATE_VARIABLES.has(placeholder) || variables[placeholder] !== undefined
   );
 }
 
-function pickerItem(label, value) {
+function pickerItem(label: string, value: string): CopyItem {
   return {
     label,
     description: abbreviate(value),
@@ -308,15 +349,15 @@ function pickerItem(label, value) {
   };
 }
 
-function abbreviate(value, limit = 96) {
+function abbreviate(value: string, limit = 96) {
   return value.length <= limit ? value : `${value.slice(0, limit - 1)}…`;
 }
 
-function resolveResource(args) {
+function resolveResource(args: unknown[]) {
   return resolveResources(args)[0];
 }
 
-function resolveResources(args) {
+function resolveResources(args: unknown[]) {
   const resources = args.flatMap(findUris);
   if (!resources.length && vscode.window.activeTextEditor?.document.uri) {
     resources.push(vscode.window.activeTextEditor.document.uri);
@@ -328,14 +369,14 @@ function resolveResources(args) {
   return [...new Map(localResources.map((resource) => [resource.toString(), resource])).values()];
 }
 
-function findUris(value) {
+function findUris(value: unknown): vscode.Uri[] {
   if (value instanceof vscode.Uri) {
     return [value];
   }
   return Array.isArray(value) ? value.flatMap(findUris) : [];
 }
 
-function workspaceRelativePaths(resources) {
+function workspaceRelativePaths(resources: vscode.Uri[]) {
   return resources.map((resource) => {
     const folder = vscode.workspace.getWorkspaceFolder(resource);
     if (!folder) {
@@ -345,13 +386,13 @@ function workspaceRelativePaths(resources) {
   });
 }
 
-async function codePositionForResource(resource) {
+async function codePositionForResource(resource: vscode.Uri) {
   const repositoryRoot = await findGitRoot(resource);
   const workspaceFolder = vscode.workspace.getWorkspaceFolder(resource);
   return codePositionForActiveEditor(resource, repositoryRoot || workspaceFolder?.uri.fsPath);
 }
 
-function codePositionForActiveEditor(resource, root) {
+function codePositionForActiveEditor(resource: vscode.Uri, root: string | undefined) {
   const editor = vscode.window.activeTextEditor;
   if (!editor || editor.document.uri.fsPath !== resource.fsPath) {
     return undefined;
@@ -361,12 +402,12 @@ function codePositionForActiveEditor(resource, root) {
   return toCodePosition(filePath, active.line + 1, active.character + 1);
 }
 
-async function gitRoot(resource) {
+async function gitRoot(resource: vscode.Uri) {
   const workingDirectory = await workingDirectoryFor(resource);
   return git(workingDirectory, ['rev-parse', '--show-toplevel']);
 }
 
-async function findGitRoot(resource) {
+async function findGitRoot(resource: vscode.Uri) {
   try {
     return await gitRoot(resource);
   } catch {
@@ -374,7 +415,7 @@ async function findGitRoot(resource) {
   }
 }
 
-async function markdownLinkRoot(resource) {
+async function markdownLinkRoot(resource: vscode.Uri) {
   const repositoryRoot = await findGitRoot(resource);
   if (repositoryRoot) {
     return repositoryRoot;
@@ -388,11 +429,11 @@ async function markdownLinkRoot(resource) {
   );
 }
 
-function gitHead(root) {
+function gitHead(root: string) {
   return git(root, ['rev-parse', 'HEAD']);
 }
 
-async function gitRemote(root) {
+async function gitRemote(root: string) {
   const name = vscode.workspace.getConfiguration('pathCopy').get('remoteName', 'origin');
   const remote = sanitizeRemote(await git(root, ['remote', 'get-url', name]));
   if (!remote) {
@@ -401,12 +442,14 @@ async function gitRemote(root) {
   return remote;
 }
 
-function repositoryUrl(remote) {
-  const format = vscode.workspace.getConfiguration('pathCopy').get('remoteUrlFormat', 'https');
+function repositoryUrl(remote: string) {
+  const format = vscode.workspace
+    .getConfiguration('pathCopy')
+    .get<string>('remoteUrlFormat', 'https');
   return format === 'preserve' ? remote : toBrowserUrl(remote);
 }
 
-async function permanentGitItem(resource, { root, remote, commit }) {
+async function permanentGitItem(resource: vscode.Uri, { root, remote, commit }: Repository) {
   const directory = isDirectory((await vscode.workspace.fs.stat(resource)).type);
   const filePath = relativePath(root, resource.fsPath);
   const pathspec = `:(literal)${filePath}`;
@@ -446,18 +489,18 @@ async function permanentGitItem(resource, { root, remote, commit }) {
   return item;
 }
 
-async function copyItem(item) {
-  if (!item.confirm || (await item.confirm())) {
+async function copyItem(item: CopyItem) {
+  if (item.value && (!item.confirm || (await item.confirm()))) {
     await copy(item.label, item.value);
   }
 }
 
-async function workingDirectoryFor(resource) {
+async function workingDirectoryFor(resource: vscode.Uri) {
   const stat = await vscode.workspace.fs.stat(resource);
   return isDirectory(stat.type) ? resource.fsPath : path.dirname(resource.fsPath);
 }
 
-function isDirectory(fileType) {
+function isDirectory(fileType: vscode.FileType) {
   const directoryTypes = [
     vscode.FileType.Directory,
     vscode.FileType.Directory + vscode.FileType.SymbolicLink
@@ -465,7 +508,7 @@ function isDirectory(fileType) {
   return directoryTypes.includes(fileType);
 }
 
-function selectedLineRange(resource) {
+function selectedLineRange(resource: vscode.Uri) {
   const editor = vscode.window.activeTextEditor;
   if (!editor || editor.document.uri.fsPath !== resource.fsPath) {
     return undefined;
@@ -479,7 +522,7 @@ function selectedLineRange(resource) {
   return { startLine, endLine };
 }
 
-async function git(cwd, args) {
+async function git(cwd: string, args: string[]) {
   try {
     const { stdout } = await execFileAsync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
     return stdout.trim();
@@ -488,9 +531,12 @@ async function git(cwd, args) {
   }
 }
 
-function gitErrorMessage(error, args) {
-  const code = error?.code;
-  const stderr = typeof error?.stderr === 'string' ? error.stderr.trim() : '';
+function gitErrorMessage(error: unknown, args: string[]) {
+  const code = error instanceof Error && 'code' in error ? error.code : undefined;
+  const stderr =
+    error instanceof Error && 'stderr' in error && typeof error.stderr === 'string'
+      ? error.stderr.trim()
+      : '';
   const details = stderr || (error instanceof Error ? error.message : String(error));
 
   if (code === 'ENOENT') {
@@ -512,9 +558,7 @@ function gitErrorMessage(error, args) {
   return t('Git command failed: {0}', details.slice(0, 500));
 }
 
-async function copy(label, value) {
+async function copy(label: string, value: string) {
   await vscode.env.clipboard.writeText(value);
   vscode.window.setStatusBarMessage(t('Path Copy: {0} copied', label), 2500);
 }
-
-module.exports = { activate };

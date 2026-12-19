@@ -17,7 +17,7 @@ const hooks = registerHooks({
     return nextResolve(specifier, context);
   }
 });
-const { activate } = require('../src/extension');
+const { activate } = require('../dist/extension');
 hooks.deregister();
 activate({ subscriptions: [] });
 

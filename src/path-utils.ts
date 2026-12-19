@@ -1,15 +1,23 @@
-const path = require('node:path');
+import path from 'node:path';
 
-function toPosixPath(filePath) {
+export type TemplateVariables = Record<string, string | number | undefined>;
+
+interface LinkOptions {
+  isDirectory?: boolean;
+  startLine?: number;
+  endLine?: number;
+}
+
+function toPosixPath(filePath: string) {
   return filePath.split(path.sep).join('/');
 }
 
-function relativePath(rootPath, targetPath) {
+export function relativePath(rootPath: string, targetPath: string) {
   const relative = path.relative(rootPath, targetPath);
   return toPosixPath(relative || '.');
 }
 
-function sanitizeRemote(remoteUrl) {
+export function sanitizeRemote(remoteUrl: string) {
   const value = remoteUrl.trim();
   // Keep local paths intact. SCP-style SSH remotes may include a login name.
   if (!value.includes('://') && !/^https?:/i.test(value)) {
@@ -21,7 +29,7 @@ function sanitizeRemote(remoteUrl) {
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
     return undefined;
   }
-  let url;
+  let url: URL;
   try {
     url = new URL(value);
   } catch {
@@ -36,7 +44,7 @@ function sanitizeRemote(remoteUrl) {
   return url.href;
 }
 
-function toBrowserUrl(remoteUrl) {
+export function toBrowserUrl(remoteUrl: string) {
   const value = remoteUrl.trim();
 
   // git@github.com:owner/repository.git
@@ -57,13 +65,18 @@ function toBrowserUrl(remoteUrl) {
   }
 }
 
-function toMarkdownLink(relativeFilePath) {
+export function toMarkdownLink(relativeFilePath: string) {
   const label = relativeFilePath.replace(/([\\[\]])/g, String.raw`\$1`);
   const destination = relativeFilePath.split('/').map(encodePathSegment).join('/');
   return `[${label}](${destination})`;
 }
 
-function toPermanentGitUrl(remoteUrl, revision, repositoryPath, options = {}) {
+export function toPermanentGitUrl(
+  remoteUrl: string,
+  revision: string,
+  repositoryPath: string,
+  options: LinkOptions = {}
+) {
   const url = new URL(toBrowserUrl(remoteUrl));
   const isGitLab = /(^|[.-])gitlab(?:[.-]|$)/i.test(url.hostname);
   const view = options.isDirectory ? 'tree' : 'blob';
@@ -85,7 +98,7 @@ function toPermanentGitUrl(remoteUrl, revision, repositoryPath, options = {}) {
   return url.toString();
 }
 
-function toPathList(relativePaths, format) {
+export function toPathList(relativePaths: string[], format: 'json' | 'markdown' | 'lines') {
   if (format === 'json') {
     return JSON.stringify(relativePaths, null, 2);
   }
@@ -97,49 +110,37 @@ function toPathList(relativePaths, format) {
   return relativePaths.join('\n');
 }
 
-function toCodePosition(filePath, line, column) {
+export function toCodePosition(filePath: string, line: number, column: number) {
   return `${filePath}:${line}:${column}`;
 }
 
-function templatePlaceholders(template) {
+export function templatePlaceholders(template: string) {
   return [
     ...new Set([...template.matchAll(/\$\{([A-Za-z][A-Za-z0-9]*)\}/g)].map((match) => match[1]))
   ];
 }
 
-function renderTemplate(template, variables) {
+export function renderTemplate(template: string, variables: TemplateVariables) {
   return template.replace(/\$\{([A-Za-z][A-Za-z0-9]*)\}/g, (placeholder, name) =>
     Object.hasOwn(variables, name) ? String(variables[name]) : placeholder
   );
 }
 
-function encodePathSegment(segment) {
+function encodePathSegment(segment: string) {
   return encodeURIComponent(segment).replace(
     /[!'()*]/g,
-    (character) => `%${character.codePointAt(0).toString(16).toUpperCase()}`
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`
   );
 }
 
-function stripGitSuffix(value) {
+function stripGitSuffix(value: string) {
   return value.replace(/\.git$/i, '');
 }
 
-function stripTrailingSlashes(value) {
+function stripTrailingSlashes(value: string) {
   let end = value.length;
   while (end > 0 && value[end - 1] === '/') {
     end -= 1;
   }
   return value.slice(0, end);
 }
-
-module.exports = {
-  relativePath,
-  sanitizeRemote,
-  toBrowserUrl,
-  toMarkdownLink,
-  toPermanentGitUrl,
-  toPathList,
-  toCodePosition,
-  templatePlaceholders,
-  renderTemplate
-};

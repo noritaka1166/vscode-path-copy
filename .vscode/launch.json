@@ -5,6 +5,8 @@
       "name": "Debug Path Copy Extension",
       "type": "extensionHost",
       "request": "launch",
+      "preLaunchTask": "npm: build",
+      "outFiles": ["${workspaceFolder}/dist/**/*.js"],
       "args": [
         "--extensionDevelopmentPath=${workspaceFolder}"
       ]

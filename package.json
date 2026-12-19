@@ -43,7 +43,7 @@
     "workspace"
   ],
   "files": [
-    "src/**",
+    "dist/*.js",
     "assets/**",
     "README*.md",
     "CHANGELOG.md",
@@ -59,7 +59,7 @@
     "Other"
   ],
   "activationEvents": [],
-  "main": "./src/extension.js",
+  "main": "./dist/extension.js",
   "contributes": {
     "commands": [
       {
@@ -183,16 +183,20 @@
     }
   },
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "test:coverage": "node --test --experimental-test-coverage test/*.test.js",
-    "check": "node --check src/extension.js && node --check src/path-utils.js",
-    "vscode:prepublish": "npm run check && npm test",
+    "build": "tsc",
+    "test": "npm run build && node --test test/*.test.js",
+    "test:coverage": "npm run build && node --enable-source-maps --test --experimental-test-coverage test/*.test.js",
+    "check": "tsc --noEmit",
+    "vscode:prepublish": "npm test",
     "lint": "biome lint src test",
     "format": "biome format --write src test",
     "check:biome": "biome check src test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@vscode/vsce": "^4.1.1"
+    "@types/node": "18.19.130",
+    "@types/vscode": "1.85.0",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "6.0.3"
   }
 }

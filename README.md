@@ -30,7 +30,7 @@ Long values are shortened in the picker. Hover the information icon on the right
 | --- | --- |
 | Absolute Path | a local path for a terminal command, script, or operating-system dialog |
 | File Name | just the selected file or folder name |
-| Code Position | a path, one-based line, and one-based column such as `src/extension.js:12:4` from the active editor |
+| Code Position | a path, one-based line, and one-based column such as `src/extension.ts:12:4` from the active editor |
 | Path Relative to Content Root | a path from the current VS Code workspace folder |
 | Path Relative to Repository Root | a stable project-relative reference for documentation, issues, or reviews |
 | Relative Paths (Multiple Selection) | newline-delimited paths, a JSON array, or a Markdown list for several Explorer items |
