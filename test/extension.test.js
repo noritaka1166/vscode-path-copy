@@ -26,7 +26,8 @@ let root;
 let file;
 let other;
 beforeEach((t) => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'path-copy-')));
+  // Expand Windows short names (e.g. RUNNER~1) to match Git's repository root.
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'path-copy-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   root = path.join(dir, 'project');
   const second = path.join(dir, 'second');
