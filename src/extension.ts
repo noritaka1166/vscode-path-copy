@@ -71,7 +71,7 @@ export function activate(context: vscode.ExtensionContext) {
     'pathCopy.showCopyPicker',
     async (resources) => {
       if (resources.length > 1) {
-        await showBatchCopyPicker(resources);
+        showBatchCopyPicker(resources);
         return;
       }
       await showCopyPicker(resources[0]);
@@ -155,19 +155,19 @@ export function activate(context: vscode.ExtensionContext) {
 }
 
 async function showCopyPicker(resource: vscode.Uri) {
-  await showPicker(await createCopyItems(resource));
+  showPicker(await createCopyItems(resource));
 }
 
-async function showBatchCopyPicker(resources: vscode.Uri[]) {
+function showBatchCopyPicker(resources: vscode.Uri[]) {
   const relativePaths = workspaceRelativePaths(resources);
-  await showPicker([
+  showPicker([
     pickerItem(t('Relative Paths (Lines)'), toPathList(relativePaths, 'lines')),
     pickerItem(t('Relative Paths (JSON)'), toPathList(relativePaths, 'json')),
     pickerItem(t('Relative Paths (Markdown List)'), toPathList(relativePaths, 'markdown'))
   ]);
 }
 
-async function showPicker(items: CopyItem[]) {
+function showPicker(items: CopyItem[]) {
   const quickPick = vscode.window.createQuickPick<CopyItem>();
   quickPick.title = t('Copy');
   quickPick.placeholder = t('Select a value to copy');

@@ -42,7 +42,11 @@ const vscode = {
   Uri,
   FileType: { File: 1, Directory: 2, SymbolicLink: 64 },
   QuickPickItemKind: { Separator: -1 },
-  ThemeIcon: class {},
+  ThemeIcon: class {
+    constructor(id) {
+      this.id = id;
+    }
+  },
   l10n: { t: (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => args[i]) },
   commands: {
     registerCommand(id, handler) {

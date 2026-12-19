@@ -48,7 +48,7 @@ export function toBrowserUrl(remoteUrl: string) {
   const value = remoteUrl.trim();
 
   // git@github.com:owner/repository.git
-  const scpStyle = !value.includes('://') ? value.match(/^(?:[^@]+@)?([^:/]+):(.+)$/) : undefined;
+  const scpStyle = !value.includes('://') ? /^(?:[^@]+@)?([^:/]+):(.+)$/.exec(value) : undefined;
   if (scpStyle) {
     return `https://${scpStyle[1]}/${stripGitSuffix(scpStyle[2])}`;
   }
@@ -129,7 +129,7 @@ export function renderTemplate(template: string, variables: TemplateVariables) {
 function encodePathSegment(segment: string) {
   return encodeURIComponent(segment).replace(
     /[!'()*]/g,
-    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`
+    (character) => `%${character.codePointAt(0)?.toString(16).toUpperCase()}`
   );
 }
 
