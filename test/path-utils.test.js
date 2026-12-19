@@ -98,3 +98,14 @@ test('template helpers replace supported variables and preserve unknown placehol
     `https://github.com/octo/example/blob/a1b2c3d/src/extension.js#L10/\${unknown}`
   );
 });
+
+test('browser URL fallback strips the Git suffix from a local path', () => {
+  assert.equal(toBrowserUrl('/srv/project.git'), '/srv/project');
+});
+
+test('trailing remote slashes do not create duplicate permalink separators', () => {
+  assert.equal(
+    toPermanentGitUrl('https://github.com/org/project///', 'abc', 'src/index.js'),
+    'https://github.com/org/project/blob/abc/src/index.js'
+  );
+});

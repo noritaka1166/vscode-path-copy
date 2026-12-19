@@ -1,0 +1,210 @@
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const { registerHooks } = require('node:module');
+const os = require('node:os');
+const path = require('node:path');
+const { test, beforeEach } = require('node:test');
+const { pathToFileURL } = require('node:url');
+const vscode = require('./helpers/vscode');
+
+const hooks = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === 'vscode') {
+      return { shortCircuit: true, url: pathToFileURL(require.resolve('./helpers/vscode')).href };
+    }
+    return nextResolve(specifier, context);
+  }
+});
+const { activate } = require('../src/extension');
+hooks.deregister();
+activate({ subscriptions: [] });
+
+let state;
+let root;
+let file;
+let other;
+beforeEach((t) => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'path-copy-')));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  root = path.join(dir, 'project');
+  const second = path.join(dir, 'second');
+  fs.mkdirSync(root);
+  fs.mkdirSync(second);
+  file = new vscode.Uri(path.join(root, 'app.js'));
+  other = new vscode.Uri(path.join(second, '日本 語.md'));
+  state = vscode.reset([root, second]);
+  // Prevent Git from discovering a parent repository or using user URL rewrites.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))
+  );
+  t.mock.property(process, 'env', {
+    ...env,
+    GIT_CEILING_DIRECTORIES: dir,
+    GIT_CONFIG_GLOBAL: path.join(dir, 'empty-config'),
+    GIT_CONFIG_NOSYSTEM: '1',
+    LC_ALL: 'C'
+  });
+});
+
+function run(command, ...args) {
+  return vscode.handlers.get(`pathCopy.${command}`)(...args);
+}
+
+const remote = 'git@github.com:org/project.git';
+function initRepo() {
+  const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
+  git('init', '-q');
+  fs.writeFileSync(file.fsPath, 'one\ntwo\nthree\nfour\n');
+  git('add', 'app.js');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'init');
+  git('remote', 'add', 'origin', remote);
+  return git('rev-parse', 'HEAD');
+}
+
+function select(start, end = start) {
+  vscode.window.activeTextEditor = {
+    document: { uri: file },
+    selection: { start, end, active: end, isEmpty: start === end }
+  };
+}
+
+test('commands fall back to the active editor and use one-based cursor coordinates', async () => {
+  select({ line: 2, character: 4 });
+  await run('copyAbsolutePath');
+  await run('copyFileName');
+  await run('copyWorkspaceRelativePath');
+  await run('copyCodePosition');
+  assert.deepEqual(state.writes, [file.fsPath, 'app.js', 'app.js', 'app.js:3:5']);
+});
+
+test('missing, non-local and inactive resources report errors without copying', async () => {
+  await run('copyFileName');
+  await run('copyAbsolutePath', new vscode.Uri('draft', 'untitled'));
+  await run('copyCodePosition', file);
+  assert.match(state.errors[0], /local file/);
+  assert.match(state.errors[1], /local file/);
+  assert.match(state.errors[2], /active editor/);
+  assert.deepEqual(state.writes, []);
+});
+
+test('multi-root selections preserve order and remove duplicate URIs in every format', async () => {
+  for (const format of ['Lines', 'Json', 'Markdown']) {
+    await run(`copyRelativePaths${format}`, file, [new vscode.Uri(file.fsPath), other]);
+  }
+  assert.deepEqual(state.writes, [
+    'app.js\n日本 語.md',
+    JSON.stringify(['app.js', '日本 語.md'], null, 2),
+    '- `app.js`\n- `日本 語.md`'
+  ]);
+});
+
+test('an out-of-workspace item prevents a partial batch copy', async () => {
+  const outside = new vscode.Uri(path.join(path.dirname(root), 'outside.txt'));
+  await run('copyRelativePathsLines', [file, outside]);
+  await run('copyWorkspaceRelativePath', outside);
+  await run('copyMarkdownLink', outside);
+  assert.equal(state.errors.length, 3);
+  for (const message of state.errors) assert.match(message, /workspace folder/);
+  assert.deepEqual(state.writes, []);
+});
+
+test('Markdown links fall back to the workspace outside Git', async () => {
+  await run('copyMarkdownLink', other);
+  assert.deepEqual(state.writes, ['[日本 語.md](%E6%97%A5%E6%9C%AC%20%E8%AA%9E.md)']);
+});
+
+test('Git commands use repository paths and honor the remote URL format', async () => {
+  initRepo();
+  await run('copyRepositoryRelativePath', file);
+  await run('copyMarkdownLink', file);
+  await run('copyRepositoryUrl', file);
+  state.config.remoteUrlFormat = 'preserve';
+  await run('copyRepositoryUrl', file);
+  assert.deepEqual(state.writes, [
+    'app.js',
+    '[app.js](app.js)',
+    'https://github.com/org/project',
+    remote
+  ]);
+});
+
+test('permalinks exclude the final line only when selection ends at column zero', async () => {
+  const sha = initRepo();
+  const base = `https://github.com/org/project/blob/${sha}/app.js`;
+  const start = { line: 1, character: 0 };
+  select(start);
+  await run('copyPermanentGitLink');
+  for (const character of [0, 1]) {
+    select(start, { line: 3, character });
+    await run('copyPermanentGitLink');
+  }
+  await run('copyPermanentGitLink', new vscode.Uri(root));
+  assert.deepEqual(state.writes, [
+    `${base}#L2`,
+    `${base}#L2-L3`,
+    `${base}#L2-L4`,
+    `https://github.com/org/project/tree/${sha}`
+  ]);
+});
+
+test('picker renders templates and copies the active item before disposing', async () => {
+  const sha = initRepo();
+  select({ line: 0, character: 0 }, { line: 2, character: 0 });
+  state.config.copyTemplates = [
+    { name: 'Review', template: `\${repoUrl}@\${commit}:\${path}:\${line}-\${endLine}` }
+  ];
+  await run('showCopyPicker');
+  const { picker } = state;
+  picker.activeItems = picker.items.filter((item) => item.label === 'Review');
+  await picker.accept();
+  assert.deepEqual(state.writes, [`https://github.com/org/project@${sha}:app.js:1-2`]);
+  assert.equal(picker.disposed, true);
+});
+
+test('missing remote hides dependent items but direct command explains the error', async () => {
+  initRepo();
+  state.config.remoteName = 'upstream';
+  state.config.copyTemplates = [{ name: 'Remote', template: `\${repoUrl}` }];
+  await run('showCopyPicker', file);
+  const labels = state.picker.items.map((item) => item.label);
+  assert.ok(labels.includes('Path Relative to Repository Root'));
+  for (const label of ['Remote', 'Repository URL', 'Permanent Git Link'])
+    assert.ok(!labels.includes(label));
+  assert.deepEqual(state.errors, []);
+  await run('copyRepositoryUrl', file);
+  assert.match(state.errors[0], /"upstream" is not configured/);
+});
+
+test('batch picker button copies the full list', async () => {
+  await run('showCopyPicker', [file, other]);
+  const { picker } = state;
+  assert.equal(picker.items.length, 3);
+  await picker.click({ item: picker.items[0] });
+  assert.deepEqual(state.writes, ['app.js\n日本 語.md']);
+  assert.equal(picker.disposed, true);
+});
+
+test('clipboard failure reports an error without a success notification', async () => {
+  vscode.env.clipboard.writeText = async () => {
+    throw new Error('clipboard unavailable');
+  };
+  await run('copyFileName', file);
+  assert.deepEqual(state.errors, ['Path Copy: clipboard unavailable']);
+  assert.deepEqual(state.statuses, []);
+});
+
+test('outside Git the picker keeps workspace templates and omits repository items', async () => {
+  state.config.copyTemplates = [
+    { name: 'Local', template: `\${path}` },
+    { name: 'Git', template: `\${repositoryPath}` }
+  ];
+  await run('showCopyPicker', file);
+  const { picker } = state;
+  assert.equal(picker.items.find((item) => item.label === 'Local').value, 'app.js');
+  assert.ok(!picker.items.some((item) => ['Git', 'Repository'].includes(item.label)));
+  await picker.accept();
+  assert.deepEqual(state.writes, []);
+  assert.ok(!picker.disposed);
+  picker.hide();
+});
