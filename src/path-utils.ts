@@ -21,7 +21,7 @@ export function sanitizeRemote(remoteUrl: string) {
   const value = remoteUrl.trim();
   // Keep local paths intact. SCP-style SSH remotes may include a login name.
   if (!value.includes('://') && !/^https?:/i.test(value)) {
-    if (/^[^/:]+:[^/]*@[^/]+:/.test(value)) {
+    if (/^[^/:]+:[^/@]*@[^/]+:/.test(value)) {
       return undefined;
     }
     return /^[^/:\\]+:(?![/\\])/.test(value) ? value.split(/[?#]/, 1)[0] : value;

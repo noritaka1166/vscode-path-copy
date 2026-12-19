@@ -111,6 +111,12 @@ test('trailing remote slashes do not create duplicate permalink separators', () 
   );
 });
 
+test('remote sanitization handles long runs of @ without losing credential detection', () => {
+  const remote = `alice:${'@'.repeat(100_000)}example.org`;
+  assert.equal(sanitizeRemote(remote), remote);
+  assert.equal(sanitizeRemote(`${remote}:org/a.git`), undefined);
+});
+
 test('remote sanitization removes credentials and URL parameters while retaining SSH logins', () => {
   for (const [remote, expected] of [
     ['https://token@example.org/a.git', 'https://example.org/a.git'],
