@@ -93,12 +93,14 @@ function activate(context) {
 
   register('pathCopy.copyRepositoryUrl', async (resource) => {
     const root = await gitRoot(resource);
-    await copy(t('Repository URL'), await repositoryUrl(root));
+    await copy(t('Repository URL'), repositoryUrl(await gitRemote(root)));
   });
 
   register('pathCopy.copyPermanentGitLink', async (resource) => {
     const root = await gitRoot(resource);
-    await copy(t('Permanent Git Link'), await permanentGitLink(resource, root));
+    const [remote, commit] = await Promise.all([gitRemote(root), gitHead(root)]);
+    const link = await permanentGitLink(resource, { root, remote, commit });
+    await copy(t('Permanent Git Link'), link);
   });
 
   register(
@@ -207,7 +209,8 @@ async function createCopyItems(resource) {
       pickerItem(t('Markdown Link'), toMarkdownLink(relativePath(markdownRoot, resource.fsPath)))
     );
   }
-  const templateItems = await createTemplateItems(resource, workspaceFolder, repositoryRoot);
+  const repository = await pickerRepository(repositoryRoot);
+  const templateItems = createTemplateItems(resource, workspaceFolder, repository);
   if (templateItems.length) {
     items.push(
       { label: t('Custom Templates'), kind: vscode.QuickPickItemKind.Separator },
@@ -225,31 +228,33 @@ async function createCopyItems(resource) {
     { label: t('Repository'), kind: vscode.QuickPickItemKind.Separator }
   );
 
-  const url = await findRepositoryUrl(repositoryRoot);
-  if (url) {
-    items.push(pickerItem(t('Repository URL'), url));
+  if (repository.remote) {
+    items.push(pickerItem(t('Repository URL'), repositoryUrl(repository.remote)));
   }
-  const permanentLink = await findPermanentGitLink(resource, repositoryRoot);
-  if (permanentLink) {
-    items.push(pickerItem(t('Permanent Git Link'), permanentLink));
+  if (repository.remote && repository.commit) {
+    const link = await findPermanentGitLink(resource, repository);
+    if (link) {
+      items.push(pickerItem(t('Permanent Git Link'), link));
+    }
   }
   return items;
 }
 
-async function createTemplateItems(resource, workspaceFolder, repositoryRoot) {
+// A missing remote and an unborn HEAD each disable only the items that need them.
+async function pickerRepository(root) {
+  if (!root) {
+    return {};
+  }
+  const [remote, commit] = await Promise.allSettled([gitRemote(root), gitHead(root)]);
+  return { root, remote: remote.value, commit: commit.value };
+}
+
+function createTemplateItems(resource, workspaceFolder, repository) {
   const templates = configuredTemplates();
   if (!templates.length) {
     return [];
   }
-  const requiredVariables = new Set(
-    templates.flatMap((template) => templatePlaceholders(template.template))
-  );
-  const variables = await templateVariables(
-    resource,
-    workspaceFolder,
-    repositoryRoot,
-    requiredVariables
-  );
+  const variables = templateVariables(resource, workspaceFolder, repository);
   return templates
     .filter((template) => canRenderTemplate(template.template, variables))
     .map((template) => pickerItem(template.name, renderTemplate(template.template, variables)));
@@ -269,13 +274,15 @@ function configuredTemplates() {
   );
 }
 
-async function templateVariables(resource, workspaceFolder, repositoryRoot, requiredVariables) {
+function templateVariables(resource, workspaceFolder, { root: repositoryRoot, remote, commit }) {
   const workspacePath = workspaceFolder
     ? relativePath(workspaceFolder.uri.fsPath, resource.fsPath)
     : undefined;
   const repositoryPath = repositoryRoot ? relativePath(repositoryRoot, resource.fsPath) : undefined;
   const lineRange = selectedLineRange(resource);
-  const variables = {
+  return {
+    repoUrl: remote ? toBrowserUrl(remote) : undefined,
+    commit,
     absolutePath: resource.fsPath,
     fileName: path.basename(resource.fsPath),
     path: repositoryPath || workspacePath,
@@ -284,24 +291,6 @@ async function templateVariables(resource, workspaceFolder, repositoryRoot, requ
     line: lineRange?.startLine,
     endLine: lineRange?.endLine
   };
-  if (!repositoryRoot) {
-    return variables;
-  }
-  if (requiredVariables.has('repoUrl')) {
-    try {
-      variables.repoUrl = toBrowserUrl(await gitRemote(repositoryRoot));
-    } catch {
-      // Templates that require the remote URL remain hidden when it cannot be resolved.
-    }
-  }
-  if (requiredVariables.has('commit')) {
-    try {
-      variables.commit = await git(repositoryRoot, ['rev-parse', 'HEAD']);
-    } catch {
-      // Templates that require the commit remain hidden when it cannot be resolved.
-    }
-  }
-  return variables;
 }
 
 function canRenderTemplate(template, variables) {
@@ -399,6 +388,10 @@ async function markdownLinkRoot(resource) {
   );
 }
 
+function gitHead(root) {
+  return git(root, ['rev-parse', 'HEAD']);
+}
+
 async function gitRemote(root) {
   const name = vscode.workspace.getConfiguration('pathCopy').get('remoteName', 'origin');
   const remote = sanitizeRemote(await git(root, ['remote', 'get-url', name]));
@@ -408,34 +401,23 @@ async function gitRemote(root) {
   return remote;
 }
 
-async function repositoryUrl(root) {
-  const remote = await gitRemote(root);
+function repositoryUrl(remote) {
   const format = vscode.workspace.getConfiguration('pathCopy').get('remoteUrlFormat', 'https');
   return format === 'preserve' ? remote : toBrowserUrl(remote);
 }
 
-async function findRepositoryUrl(root) {
+async function findPermanentGitLink(resource, repository) {
   try {
-    return await repositoryUrl(root);
+    return await permanentGitLink(resource, repository);
   } catch {
     return undefined;
   }
 }
 
-async function findPermanentGitLink(resource, root) {
-  try {
-    return await permanentGitLink(resource, root);
-  } catch {
-    return undefined;
-  }
-}
-
-async function permanentGitLink(resource, root) {
-  const remote = await gitRemote(root);
-  const revision = await git(root, ['rev-parse', 'HEAD']);
+async function permanentGitLink(resource, { root, remote, commit }) {
   const stat = await vscode.workspace.fs.stat(resource);
   const lineRange = isDirectory(stat.type) ? undefined : selectedLineRange(resource);
-  return toPermanentGitUrl(remote, revision, relativePath(root, resource.fsPath), {
+  return toPermanentGitUrl(remote, commit, relativePath(root, resource.fsPath), {
     isDirectory: isDirectory(stat.type),
     ...lineRange
   });

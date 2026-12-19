@@ -1,3 +1,4 @@
+const { channel } = require('node:diagnostics_channel');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -242,4 +243,50 @@ test('malformed URLs are not copied or echoed in errors', async () => {
   assert.deepEqual(state.writes, []);
   assert.deepEqual(state.errors, ['Path Copy: Invalid Git remote URL.']);
   assert.doesNotMatch(JSON.stringify(state.picker.items), /secret/);
+});
+
+test('picker runs each Git lookup once per opening and refreshes the remote', async (t) => {
+  const sha = initRepo();
+  state.config.copyTemplates = [{ name: 'Review', template: `\${repoUrl}@\${commit}` }];
+  const children = [];
+  const events = channel('child_process');
+  const record = ({ process }) => children.push(process);
+  events.subscribe(record);
+  t.after(() => events.unsubscribe(record));
+  for (const owner of ['org', 'other']) {
+    execFileSync('git', [
+      '-C',
+      root,
+      'remote',
+      'set-url',
+      'origin',
+      `git@github.com:${owner}/project.git`
+    ]);
+    children.length = 0;
+    await run('showCopyPicker', file);
+    const commands = children.map((child) => child.spawnargs.slice(3).join(' ')).sort();
+    assert.deepEqual(commands, [
+      'remote get-url origin',
+      'rev-parse --show-toplevel',
+      'rev-parse HEAD'
+    ]);
+    const base = `https://github.com/${owner}/project`;
+    const values = state.picker.items.map((item) => item.value);
+    assert.ok(values.includes(base));
+    assert.ok(values.includes(`${base}@${sha}`));
+    assert.ok(values.includes(`${base}/blob/${sha}/app.js`));
+    state.picker.hide();
+  }
+});
+
+test('picker keeps the remote URL before the first commit', async () => {
+  execFileSync('git', ['-C', root, 'init', '-q']);
+  execFileSync('git', ['-C', root, 'remote', 'add', 'origin', remote]);
+  state.config.copyTemplates = [{ name: 'Revision', template: `\${commit}` }];
+  await run('showCopyPicker', file);
+  const labels = state.picker.items.map((item) => item.label);
+  assert.ok(labels.includes('Repository URL'));
+  assert.ok(!labels.includes('Permanent Git Link'));
+  assert.ok(!labels.includes('Revision'));
+  assert.deepEqual(state.errors, []);
 });
