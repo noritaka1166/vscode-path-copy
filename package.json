@@ -187,10 +187,11 @@
     "test": "npm run build && node --test test/*.test.js",
     "test:coverage": "npm run build && node --enable-source-maps --test --experimental-test-coverage test/*.test.js",
     "check": "tsc --noEmit",
-    "vscode:prepublish": "npm test",
-    "lint": "biome lint src test",
-    "format": "biome format --write src test",
-    "check:biome": "biome check src test"
+    "vscode:prepublish": "npm run check:l10n && npm test",
+    "lint": "biome lint src test scripts",
+    "format": "biome format --write src test scripts",
+    "check:l10n": "node scripts/check-l10n.js",
+    "check:biome": "biome check src test scripts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

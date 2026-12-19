@@ -30,6 +30,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run check:biome
+      - run: npm run check:l10n
       - run: npm test
       - name: Package VSIX
         run: npm exec -- vsce package

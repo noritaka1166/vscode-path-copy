@@ -33,11 +33,12 @@ Run the same checks as [CI](.github/workflows/ci.yml) from the project root. CI 
 ```sh
 npm run check
 npm run check:biome
+npm run check:l10n
 npm test
 npm exec -- vsce package
 ```
 
-The first two commands check types and Biome rules. Tests rebuild the extension. Packaging reruns the tests through `vscode:prepublish` and creates a local VSIX. Use `npm run test:coverage` for coverage or `npm run format` to apply formatting.
+The first two commands check types and Biome rules. Run `npm run check:l10n` to verify translation keys and placeholders against the manifest and TypeScript source. Add new locale codes to [the checker](scripts/check-l10n.js). Tests rebuild the extension. Packaging reruns the tests through `vscode:prepublish` and creates a local VSIX. Use `npm run test:coverage` for coverage or `npm run format` to apply formatting.
 
 ## Open a pull request
 
@@ -90,11 +91,12 @@ npm test
 ```sh
 npm run check
 npm run check:biome
+npm run check:l10n
 npm test
 npm exec -- vsce package
 ```
 
-最初の2つのコマンドで型と Biome のルールを確認します。テスト時には自動でビルドされます。パッケージ作成時には `vscode:prepublish` でテストが再実行され、ローカルに VSIX が生成されます。カバレッジの確認には `npm run test:coverage`、コードの整形には `npm run format` を使います。
+最初の2つのコマンドで型と Biome のルールを確認します。`npm run check:l10n` は翻訳キーとプレースホルダーをマニフェストや TypeScript の参照と照合します。言語を追加する場合は[検証スクリプト](scripts/check-l10n.js)にも言語コードを追加します。テスト時には自動でビルドされます。パッケージ作成時には `vscode:prepublish` でテストが再実行され、ローカルに VSIX が生成されます。カバレッジの確認には `npm run test:coverage`、コードの整形には `npm run format` を使います。
 
 ### プルリクエストを作成する
 
