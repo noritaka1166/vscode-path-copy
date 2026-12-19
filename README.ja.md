@@ -14,6 +14,12 @@ Path Copy は、エクスプローラーとエディタータブに IntelliJ 風
 
 [English](README.md) · [Issue を報告](https://github.com/noritaka1166/vscode-path-copy/issues) · [ソースコード](https://github.com/noritaka1166/vscode-path-copy)
 
+## 操作デモ
+
+**F1** でコマンドパレットを開き、**パスまたはリポジトリ URL をコピー…** から **Markdown リンク** を選びます。README に貼り付けると、開いているファイルへの相対リンクが完成します。
+
+![Path Copy で Markdown リンクを選び、src/tracker.ts への相対リンクを README.md に貼り付ける操作](docs/path-copy-demo.gif)
+
 ## Path Copy を使う理由
 
 - **コピー前に値を確認できる** — 各候補の右側に実際の値が表示されるため、目的に合う参照を確実に選べます。

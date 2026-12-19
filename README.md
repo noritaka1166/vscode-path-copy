@@ -14,6 +14,12 @@ Path Copy adds an IntelliJ-style copy picker to the Explorer and editor tabs. Se
 
 [日本語版](README.ja.md) · [Report an issue](https://github.com/noritaka1166/vscode-path-copy/issues) · [Source code](https://github.com/noritaka1166/vscode-path-copy)
 
+## Demo
+
+Press **F1**, run **Copy Path or Repository URL…**, then choose **Markdown Link**. Paste the result into your README to link to the active file.
+
+![Selecting Markdown Link in Path Copy and pasting a relative link to src/tracker.ts into README.md](docs/path-copy-demo.gif)
+
 ## Why Path Copy?
 
 - **Choose the right reference every time** — see the value beside each copy option before you copy it.
