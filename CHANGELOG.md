@@ -2,6 +2,23 @@
 
 All notable changes to Path Copy are documented in this file.
 
+## 0.2.1 - 2026-12-19
+
+### Security
+
+- Strip HTTP(S) credentials, query strings, and fragments from remote URLs before previewing or copying them, including in `preserve` mode. Reject malformed URLs without displaying the original value.
+
+### Fixes and improvements
+
+- Hide the built-in permanent Git link for paths missing from the current commit, including untracked and newly staged files.
+- Ask before copying a permanent file link when unsaved edits or local changes could make the selected lines differ from the committed version.
+- Fetch the remote URL and commit SHA in parallel and reuse them across picker entries and custom templates for each invocation.
+
+### Maintenance
+
+- Migrate the extension to TypeScript, update development dependencies, and add localization checks and VS Code integration tests on Linux, macOS, and Windows.
+- Automate GitHub releases with a tested VSIX and add a walkthrough to the English and Japanese READMEs.
+
 ## 0.2.0 - 2026-10-17
 
 Feature release.
