@@ -27,7 +27,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm run check:biome
       - run: npm run check:l10n
@@ -37,7 +37,7 @@ jobs:
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a npm run test:integration' || 'npm run test:integration' }}
 
       - name: Package VSIX
-        run: npm exec -- vsce package
+        run: npm run package:vsix
 
       - name: Save release package
         if: github.ref_type == 'tag' && runner.os == 'Linux'

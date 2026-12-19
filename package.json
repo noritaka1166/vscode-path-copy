@@ -184,6 +184,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "package:vsix": "vsce package",
     "test": "npm run build && node --test test/*.test.js",
     "test:integration": "npm run build && node test/integration/run.js",
     "test:coverage": "npm run build && node --enable-source-maps --test --experimental-test-coverage test/*.test.js",
