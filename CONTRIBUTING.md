@@ -45,6 +45,18 @@ The first two commands check types and Biome rules. Tests rebuild the extension.
 - Update [README.md](README.md) and [README.ja.md](README.ja.md) for user-facing changes. Keep translations in sync across `package.nls*.json` for commands and settings, and [l10n/](l10n/) for runtime messages.
 - Review [SECURITY.md](SECURITY.md) when changing Git or clipboard behavior. Keep generated `dist/` files and VSIX packages out of the commit.
 
+## Release a version (maintainers)
+
+1. Update the version in `package.json` and `package-lock.json` together with `npm version patch --no-git-tag-version` (or use `minor` or `major`). Update [CHANGELOG.md](CHANGELOG.md) and merge the changes into `main`.
+2. On the intended release commit, run the commands below in Bash or Zsh. **Pushing the tag publishes a GitHub release** after validation and CI.
+
+```sh
+tag="v$(node -p "require('./package.json').version")"
+git tag -a "$tag" -m "$tag" && git push origin "refs/tags/$tag"
+```
+
+The [release workflow](.github/workflows/release.yml) accepts stable tags such as `v1.2.3` matching the package version. After all three platforms pass, it attaches the Ubuntu-built VSIX and generates release notes on GitHub. Marketplace publishing remains manual.
+
 ## 日本語
 
 ### 不具合の報告・機能の提案
@@ -89,3 +101,15 @@ npm exec -- vsce package
 - `main` を対象に、変更内容、関連する Issue、実施した検証を記載します。
 - 利用者に影響する変更は [README.md](README.md) と [README.ja.md](README.ja.md) に反映します。コマンド・設定の翻訳は `package.nls*.json`、実行時メッセージの翻訳は [l10n/](l10n/) で各言語を更新します。
 - Git やクリップボードの処理を変更する場合は [SECURITY.md](SECURITY.md) を確認します。生成された `dist/` や VSIX はコミットから除外します。
+
+### リリース手順（メンテナー向け）
+
+1. `npm version patch --no-git-tag-version` で `package.json` と `package-lock.json` のバージョンを更新します。変更内容に応じて `minor` または `major` も選べます。[CHANGELOG.md](CHANGELOG.md) を更新し、変更を `main` にマージします。
+2. 公開対象のコミットで以下を Bash または Zsh から実行します。**タグを push すると、検証と CI の成功後に GitHub Release が公開されます。**
+
+```sh
+tag="v$(node -p "require('./package.json').version")"
+git tag -a "$tag" -m "$tag" && git push origin "refs/tags/$tag"
+```
+
+[リリースワークフロー](.github/workflows/release.yml) は、パッケージのバージョンに一致する `v1.2.3` 形式の安定版タグが対象です。3環境の検証がすべて成功すると、Ubuntu で作成した VSIX を添付し、GitHub でリリースノートを自動生成します。Marketplace への公開は手動です。
