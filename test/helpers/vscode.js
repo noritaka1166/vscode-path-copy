@@ -53,8 +53,9 @@ const vscode = {
 };
 
 function reset(roots) {
-  const state = { config: {}, errors: [], writes: [], statuses: [] };
+  const state = { config: {}, warnings: [], errors: [], writes: [], statuses: [] };
   vscode.workspace = {
+    textDocuments: [],
     fs: { stat: (uri) => ({ type: roots.includes(uri.fsPath) ? 2 : 1 }) },
     getWorkspaceFolder(uri) {
       const root = roots.find((dir) => uri.fsPath.startsWith(dir + path.sep));
@@ -63,6 +64,10 @@ function reset(roots) {
     getConfiguration: () => ({ get: (key, fallback) => state.config[key] ?? fallback })
   };
   vscode.window = {
+    showWarningMessage(message, _options, action) {
+      state.warnings.push(message);
+      return state.confirm ? action : undefined;
+    },
     showErrorMessage: (message) => state.errors.push(message),
     setStatusBarMessage: (message) => state.statuses.push(message),
     createQuickPick() {

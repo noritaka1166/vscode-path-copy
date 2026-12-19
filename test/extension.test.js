@@ -266,6 +266,7 @@ test('picker runs each Git lookup once per opening and refreshes the remote', as
     await run('showCopyPicker', file);
     const commands = children.map((child) => child.spawnargs.slice(3).join(' ')).sort();
     assert.deepEqual(commands, [
+      `ls-tree -z ${sha} -- :(literal)app.js`,
       'remote get-url origin',
       'rev-parse --show-toplevel',
       'rev-parse HEAD'
@@ -289,4 +290,55 @@ test('picker keeps the remote URL before the first commit', async () => {
   assert.ok(!labels.includes('Permanent Git Link'));
   assert.ok(!labels.includes('Revision'));
   assert.deepEqual(state.errors, []);
+});
+
+test('new files have no permalink even after staging, while other options remain available', async () => {
+  initRepo();
+  const fresh = new vscode.Uri(path.join(root, 'a[pp]p.js'));
+  fs.writeFileSync(fresh.fsPath, 'new');
+  for (const staged of [false, true]) {
+    if (staged) execFileSync('git', ['-C', root, 'add', '--', ':(literal)a[pp]p.js']);
+    await run('copyPermanentGitLink', fresh);
+    await run('showCopyPicker', fresh);
+    const labels = state.picker.items.map((item) => item.label);
+    assert.ok(!labels.includes('Permanent Git Link'));
+    assert.ok(labels.includes('Repository URL'));
+    state.picker.hide();
+  }
+  assert.equal(state.errors.length, 2);
+  for (const message of state.errors) assert.match(message, /current commit/);
+  assert.deepEqual(state.writes, []);
+});
+
+test('saved and staged changes require confirmation before copying a permalink', async () => {
+  const sha = initRepo();
+  select({ line: 1, character: 0 });
+  fs.writeFileSync(file.fsPath, 'changed\nnew line\n');
+  await run('copyPermanentGitLink');
+  assert.deepEqual(state.writes, []);
+  execFileSync('git', ['-C', root, 'add', 'app.js']);
+  state.confirm = true;
+  await run('copyPermanentGitLink');
+  assert.equal(state.warnings.length, 2);
+  assert.deepEqual(state.writes, [`https://github.com/org/project/blob/${sha}/app.js#L2`]);
+});
+
+test('picker checks unsaved edits on both accept and button click', async () => {
+  const sha = initRepo();
+  for (const confirm of [false, true]) {
+    await run('showCopyPicker', file);
+    const picker = state.picker;
+    const item = picker.items.find((option) => option.label === 'Permanent Git Link');
+    vscode.workspace.textDocuments = [{ uri: file, isDirty: true }];
+    state.confirm = confirm;
+    if (confirm) {
+      await picker.click({ item });
+    } else {
+      picker.selectedItems = [item];
+      await picker.accept();
+      assert.deepEqual(state.writes, []);
+    }
+  }
+  assert.equal(state.warnings.length, 2);
+  assert.deepEqual(state.writes, [`https://github.com/org/project/blob/${sha}/app.js`]);
 });

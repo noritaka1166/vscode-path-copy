@@ -1,4 +1,6 @@
 {
+  "This path does not exist in the current commit. Commit it first.": "現在のコミットにこのパスはありません。先にコミットしてください。",
+  "This link points to the committed version. Your changes and line numbers may differ.": "リンク先はコミット時点の内容です。編集中の内容や行番号と異なる場合があります。",
   "Invalid Git remote URL.": "Git リモート URL が無効です。",
   "Copy": "コピー",
   "Code Position": "コード位置",

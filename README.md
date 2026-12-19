@@ -40,6 +40,8 @@ Long values are shortened in the picker. Hover the information icon on the right
 
 Git-related options use the nearest repository containing the selected item. Markdown links use that repository-relative path when available, otherwise the selected item's workspace-relative path. Permanent Git links use the current commit SHA, so they remain stable when branches move. In multi-root workspaces, Path Copy uses the selected item's own workspace folder.
 
+The built-in Permanent Git Link option is available only for paths in the current commit. If a file has unsaved edits or differs from that commit, Path Copy asks before copying. The selected lines may refer to different content in the committed version. Path Copy does not check whether the commit has been pushed.
+
 Code positions use the active editor's cursor position. Their path is repository-relative when possible, otherwise workspace-relative; files outside a workspace use an absolute path.
 
 When several files or folders are selected in the Explorer, **Copy Path or Repository URL…** offers the three batch formats. You can also choose the corresponding direct command from the context menu.

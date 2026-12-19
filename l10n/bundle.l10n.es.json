@@ -1,4 +1,6 @@
 {
+  "This path does not exist in the current commit. Commit it first.": "Esta ruta no existe en el commit actual. Inclúyela primero en un commit.",
+  "This link points to the committed version. Your changes and line numbers may differ.": "El enlace apunta a la versión del commit. El contenido y los números de línea pueden diferir.",
   "Invalid Git remote URL.": "La URL del remoto de Git no es válida.",
   "Copy": "Copiar",
   "Code Position": "Posición de código",

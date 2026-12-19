@@ -1,4 +1,6 @@
 {
+  "This path does not exist in the current commit. Commit it first.": "当前提交中不存在此路径。请先提交。",
+  "This link points to the committed version. Your changes and line numbers may differ.": "链接指向已提交的版本，内容和行号可能与编辑中的版本不同。",
   "Invalid Git remote URL.": "Git 远程 URL 无效。",
   "Copy": "复制",
   "Code Position": "代码位置",

@@ -99,8 +99,7 @@ function activate(context) {
   register('pathCopy.copyPermanentGitLink', async (resource) => {
     const root = await gitRoot(resource);
     const [remote, commit] = await Promise.all([gitRemote(root), gitHead(root)]);
-    const link = await permanentGitLink(resource, { root, remote, commit });
-    await copy(t('Permanent Git Link'), link);
+    await copyItem(await permanentGitItem(resource, { root, remote, commit }));
   });
 
   register(
@@ -154,20 +153,20 @@ async function showPicker(items) {
   quickPick.matchOnDescription = true;
   quickPick.items = items;
 
+  const choose = async (item) => {
+    if (!item?.value) {
+      return;
+    }
+    quickPick.hide();
+    try {
+      await copyItem(item);
+    } catch (error) {
+      vscode.window.showErrorMessage(`Path Copy: ${error.message}`);
+    }
+  };
   const disposables = [
-    quickPick.onDidAccept(async () => {
-      const item = quickPick.selectedItems[0] || quickPick.activeItems[0];
-      if (!item?.value) {
-        return;
-      }
-      await copy(item.label, item.value);
-      quickPick.hide();
-    }),
-    quickPick.onDidTriggerItemButton(async ({ item }) => {
-      // The button's tooltip exposes the complete value; clicking it also copies it.
-      await copy(item.label, item.value);
-      quickPick.hide();
-    }),
+    quickPick.onDidAccept(() => choose(quickPick.selectedItems[0] || quickPick.activeItems[0])),
+    quickPick.onDidTriggerItemButton(({ item }) => choose(item)),
     quickPick.onDidHide(() => {
       for (const disposable of disposables) {
         disposable.dispose();
@@ -232,9 +231,10 @@ async function createCopyItems(resource) {
     items.push(pickerItem(t('Repository URL'), repositoryUrl(repository.remote)));
   }
   if (repository.remote && repository.commit) {
-    const link = await findPermanentGitLink(resource, repository);
-    if (link) {
-      items.push(pickerItem(t('Permanent Git Link'), link));
+    try {
+      items.push(await permanentGitItem(resource, repository));
+    } catch {
+      // Other copy options remain available when the path cannot be linked.
     }
   }
   return items;
@@ -406,21 +406,50 @@ function repositoryUrl(remote) {
   return format === 'preserve' ? remote : toBrowserUrl(remote);
 }
 
-async function findPermanentGitLink(resource, repository) {
-  try {
-    return await permanentGitLink(resource, repository);
-  } catch {
-    return undefined;
+async function permanentGitItem(resource, { root, remote, commit }) {
+  const directory = isDirectory((await vscode.workspace.fs.stat(resource)).type);
+  const filePath = relativePath(root, resource.fsPath);
+  const pathspec = `:(literal)${filePath}`;
+  // Look up the exact path in the same commit used in the link, independent of the index.
+  if (filePath !== '.') {
+    const entry = await git(root, ['ls-tree', '-z', commit, '--', pathspec]);
+    const expectedType = directory ? 'tree' : 'blob';
+    if (entry.split(' ', 2)[1] !== expectedType) {
+      throw new Error(t('This path does not exist in the current commit. Commit it first.'));
+    }
   }
+  const url = toPermanentGitUrl(remote, commit, filePath, {
+    isDirectory: directory,
+    ...(directory ? undefined : selectedLineRange(resource))
+  });
+  const item = pickerItem(t('Permanent Git Link'), url);
+  if (!directory) {
+    item.confirm = async () => {
+      const dirty = vscode.workspace.textDocuments.some(
+        (doc) => doc.uri.fsPath === resource.fsPath && doc.isDirty
+      );
+      if (
+        !dirty &&
+        !(await git(root, ['diff', '--name-only', '--no-ext-diff', commit, '--', pathspec]))
+      ) {
+        return true;
+      }
+      const action = t('Copy');
+      const choice = await vscode.window.showWarningMessage(
+        t('This link points to the committed version. Your changes and line numbers may differ.'),
+        { modal: true },
+        action
+      );
+      return choice === action;
+    };
+  }
+  return item;
 }
 
-async function permanentGitLink(resource, { root, remote, commit }) {
-  const stat = await vscode.workspace.fs.stat(resource);
-  const lineRange = isDirectory(stat.type) ? undefined : selectedLineRange(resource);
-  return toPermanentGitUrl(remote, commit, relativePath(root, resource.fsPath), {
-    isDirectory: isDirectory(stat.type),
-    ...lineRange
-  });
+async function copyItem(item) {
+  if (!item.confirm || (await item.confirm())) {
+    await copy(item.label, item.value);
+  }
 }
 
 async function workingDirectoryFor(resource) {
