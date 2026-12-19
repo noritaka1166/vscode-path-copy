@@ -191,7 +191,7 @@
     "check:biome": "biome check src test"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.15",
+    "@biomejs/biome": "2.6.11",
     "@vscode/vsce": "^4.0.0"
   }
 }
