@@ -1,5 +1,11 @@
 # Path Copy
 
+[![CI](https://img.shields.io/github/actions/workflow/status/noritaka1166/vscode-path-copy/ci.yml?branch=main&label=CI)](https://github.com/noritaka1166/vscode-path-copy/actions/workflows/ci.yml)
+[![Marketplace version](https://vsmarketplacebadges.dev/version/noritaka1166.path-copy.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy)
+[![Installs](https://vsmarketplacebadges.dev/installs/noritaka1166.path-copy.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy)
+[![Marketplace rating](https://vsmarketplacebadges.dev/rating/noritaka1166.path-copy.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy&ssr=false#review-details)
+[![License](https://img.shields.io/github/license/noritaka1166/vscode-path-copy)](LICENSE)
+
 ![Path Copy icon](assets/path-copy-icon.png)
 
 **Copy the right file path or Git repository URL without leaving VS Code.**

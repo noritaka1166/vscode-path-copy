@@ -1,5 +1,11 @@
 # Path Copy
 
+[![CI](https://img.shields.io/github/actions/workflow/status/noritaka1166/vscode-path-copy/ci.yml?branch=main&label=CI)](https://github.com/noritaka1166/vscode-path-copy/actions/workflows/ci.yml)
+[![Marketplace バージョン](https://vsmarketplacebadges.dev/version/noritaka1166.path-copy.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy)
+[![インストール数](https://vsmarketplacebadges.dev/installs/noritaka1166.path-copy.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy)
+[![Marketplace 評価](https://vsmarketplacebadges.dev/rating/noritaka1166.path-copy.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy&ssr=false#review-details)
+[![ライセンス](https://img.shields.io/github/license/noritaka1166/vscode-path-copy)](LICENSE)
+
 ![Path Copy アイコン](assets/path-copy-icon.png)
 
 **VS Code を離れずに、必要なファイルパスや Git リポジトリ URL をコピーできます。**
