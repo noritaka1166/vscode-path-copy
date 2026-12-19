@@ -58,32 +58,42 @@ function placeholders(text) {
   return (text.match(/\{\d+\}|\$\{[A-Za-z][A-Za-z0-9]*\}/g) ?? []).sort().join(' ');
 }
 
+function checkMessage(file, key, value, original) {
+  if (typeof value !== 'string' || !value.trim()) {
+    errors.push(`${file}: expected a non-empty string for "${key}"`);
+    return;
+  }
+  if (typeof original !== 'string') return;
+  const wanted = placeholders(original);
+  const actual = placeholders(value);
+  if (wanted !== actual) {
+    errors.push(`${file}: "${key}" expected placeholders [${wanted}], found [${actual}]`);
+  }
+}
+
+function checkMessages(file, messages, keys, originalFor) {
+  for (const key of keys) {
+    if (!Object.hasOwn(messages, key)) errors.push(`${file}: missing key "${key}"`);
+  }
+  for (const [key, value] of Object.entries(messages)) {
+    if (!keys.has(key)) errors.push(`${file}: unexpected key "${key}"`);
+    checkMessage(file, key, value, originalFor(key));
+  }
+}
+
 function checkBundle(prefix, references) {
-  const base = readJson(`${prefix}.json`);
+  const baseFile = `${prefix}.json`;
+  const base = readJson(baseFile);
   if (!base) return;
+
+  const originalFor = prefix === 'package.nls' ? (key) => base[key] : (key) => key;
+  checkMessages(baseFile, base, references, originalFor);
+
   const expected = new Set(Object.keys(base));
-  for (const locale of ['', ...locales]) {
-    const file = locale ? `${prefix}.${locale}.json` : `${prefix}.json`;
-    const messages = locale ? readJson(file) : base;
-    if (!messages) continue;
-    const keys = locale ? expected : references;
-    for (const key of keys) {
-      if (!Object.hasOwn(messages, key)) errors.push(`${file}: missing key "${key}"`);
-    }
-    for (const [key, value] of Object.entries(messages)) {
-      if (!keys.has(key)) errors.push(`${file}: unexpected key "${key}"`);
-      if (typeof value !== 'string' || !value.trim()) {
-        errors.push(`${file}: expected a non-empty string for "${key}"`);
-        continue;
-      }
-      const original = prefix === 'package.nls' ? base[key] : key;
-      if (typeof original !== 'string') continue;
-      const wanted = placeholders(original);
-      const actual = placeholders(value);
-      if (wanted !== actual) {
-        errors.push(`${file}: "${key}" expected placeholders [${wanted}], found [${actual}]`);
-      }
-    }
+  for (const locale of locales) {
+    const file = `${prefix}.${locale}.json`;
+    const messages = readJson(file);
+    if (messages) checkMessages(file, messages, expected, originalFor);
   }
 }
 
