@@ -5,6 +5,7 @@
 [![インストール数](https://vsmarketplacebadges.dev/installs/noritaka1166.path-copy.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy)
 [![Marketplace 評価](https://vsmarketplacebadges.dev/rating/noritaka1166.path-copy.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy&ssr=false#review-details)
 [![ライセンス](https://img.shields.io/github/license/noritaka1166/vscode-path-copy)](LICENSE)
+
 **VS Code でファイルパス、Markdown リンク、コミットに固定したリンクをプレビューしてコピーできます。**
 
 [Marketplace からインストール](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy) · [English](README.md) · [変更履歴](CHANGELOG.md) · [Issue を報告](https://github.com/noritaka1166/vscode-path-copy/issues)

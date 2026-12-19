@@ -5,6 +5,7 @@
 [![Installs](https://vsmarketplacebadges.dev/installs/noritaka1166.path-copy.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy)
 [![Marketplace rating](https://vsmarketplacebadges.dev/rating/noritaka1166.path-copy.svg)](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy&ssr=false#review-details)
 [![License](https://img.shields.io/github/license/noritaka1166/vscode-path-copy)](LICENSE)
+
 **Preview and copy file paths, Markdown links, and commit links from VS Code.**
 
 [Install from Marketplace](https://marketplace.visualstudio.com/items?itemName=noritaka1166.path-copy) · [日本語版](README.ja.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/noritaka1166/vscode-path-copy/issues)
