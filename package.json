@@ -192,6 +192,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@vscode/vsce": "^4.0.0"
+    "@vscode/vsce": "^4.1.1"
   }
 }
