@@ -2,6 +2,21 @@
 
 All notable changes to Path Copy are documented in this file.
 
+## 0.2.2 - 2026-12-19
+
+### Fixes and improvements
+
+- Avoid excessive backtracking when checking Git remote URLs that contain many `@` characters.
+- Separate the badges from the introduction in the English and Japanese READMEs.
+
+### Security
+
+- Disable dependency installation scripts in CI and build the VSIX with the project's local `vsce` installation.
+
+### Maintenance
+
+- Simplify picker setup and localization checks, and add a regression test for long Git remote URLs.
+
 ## 0.2.1 - 2026-12-19
 
 ### Security
