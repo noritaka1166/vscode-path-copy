@@ -35,10 +35,17 @@ npm run check
 npm run check:biome
 npm run check:l10n
 npm test
+npm run test:integration
 npm exec -- vsce package
 ```
 
 The first two commands check types and Biome rules. Run `npm run check:l10n` to verify translation keys and placeholders against the manifest and TypeScript source. Add new locale codes to [the checker](scripts/check-l10n.js). Tests rebuild the extension. Packaging reruns the tests through `vscode:prepublish` and creates a local VSIX. Use `npm run test:coverage` for coverage or `npm run format` to apply formatting.
+
+### VS Code integration tests
+
+`npm run test:integration` opens a temporary workspace in a separate VS Code profile. It downloads stable VS Code on first use unless `VSCODE_EXECUTABLE_PATH` points to an existing VS Code executable. On headless Linux, use `xvfb-run -a npm run test:integration`.
+
+The tests use the system clipboard and restore its original plain text on completion. Save images or formatted content elsewhere first and avoid copying during the run.
 
 ## Open a pull request
 
@@ -93,10 +100,17 @@ npm run check
 npm run check:biome
 npm run check:l10n
 npm test
+npm run test:integration
 npm exec -- vsce package
 ```
 
 最初の2つのコマンドで型と Biome のルールを確認します。`npm run check:l10n` は翻訳キーとプレースホルダーをマニフェストや TypeScript の参照と照合します。言語を追加する場合は[検証スクリプト](scripts/check-l10n.js)にも言語コードを追加します。テスト時には自動でビルドされます。パッケージ作成時には `vscode:prepublish` でテストが再実行され、ローカルに VSIX が生成されます。カバレッジの確認には `npm run test:coverage`、コードの整形には `npm run format` を使います。
+
+### VS Code 統合テスト
+
+`npm run test:integration` は専用プロファイルで一時ワークスペースを開きます。初回は安定版の VS Code をダウンロードします。既存の VS Code を使う場合は、環境変数 `VSCODE_EXECUTABLE_PATH` に実行ファイルのパスを指定してください。画面のない Linux 環境では `xvfb-run -a npm run test:integration` を実行します。
+
+テストはシステムのクリップボードを使い、終了時に元のプレーンテキストを復元します。画像や書式付きの内容は事前に別の場所に保存し、テスト中はコピー操作を控えてください。
 
 ### プルリクエストを作成する
 

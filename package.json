@@ -185,6 +185,7 @@
   "scripts": {
     "build": "tsc",
     "test": "npm run build && node --test test/*.test.js",
+    "test:integration": "npm run build && node test/integration/run.js",
     "test:coverage": "npm run build && node --enable-source-maps --test --experimental-test-coverage test/*.test.js",
     "check": "tsc --noEmit",
     "vscode:prepublish": "npm run check:l10n && npm test",
@@ -197,6 +198,7 @@
     "@biomejs/biome": "2.6.11",
     "@types/node": "18.19.130",
     "@types/vscode": "1.85.0",
+    "@vscode/test-electron": "4.0.0",
     "@vscode/vsce": "^4.1.1",
     "typescript": "6.0.3"
   },
