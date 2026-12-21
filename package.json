@@ -197,7 +197,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@types/node": "18.19.130",
+    "@types/node": "26.6.12",
     "@types/vscode": "1.85.0",
     "@vscode/test-electron": "4.0.0",
     "@vscode/vsce": "^4.1.1",
