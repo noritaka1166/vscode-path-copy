@@ -343,3 +343,55 @@ test('picker checks unsaved edits on both accept and button click', async () => 
   assert.equal(state.warnings.length, 2);
   assert.deepEqual(state.writes, [`https://github.com/org/project/blob/${sha}/app.js`]);
 });
+
+test('repository paths preserve trailing spaces in the root name', {
+  skip: process.platform === 'win32'
+}, async () => {
+  initRepo();
+  fs.renameSync(root, `${root} `);
+  await run('copyRepositoryRelativePath', new vscode.Uri(path.join(`${root} `, 'app.js')));
+  assert.deepEqual(state.writes, ['app.js']);
+});
+
+test('a modified file named only with spaces requires confirmation', {
+  skip: process.platform === 'win32'
+}, async () => {
+  initRepo();
+  const target = new vscode.Uri(path.join(root, '   '));
+  fs.writeFileSync(target.fsPath, 'original');
+  execFileSync('git', ['-C', root, 'add', '   ']);
+  execFileSync('git', [
+    '-C',
+    root,
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.org',
+    'commit',
+    '-qm',
+    'add file'
+  ]);
+  fs.writeFileSync(target.fsPath, 'modified');
+  await run('copyPermanentGitLink', target);
+  assert.equal(state.warnings.length, 1);
+  assert.deepEqual(state.writes, []);
+});
+
+test('permalinks strip the Git suffix before trailing slashes', async () => {
+  const commit = initRepo('https://github.com/org/project.git/');
+  await run('copyPermanentGitLink', file);
+  assert.deepEqual(state.writes, [`https://github.com/org/project/blob/${commit}/app.js`]);
+});
+
+test('absolute SCP remote paths omit query and fragment in preserve mode', async () => {
+  initRepo('git@example.org:/org/project.git?key=test#ref');
+  state.config.remoteUrlFormat = 'preserve';
+  await run('copyRepositoryUrl', file);
+  assert.deepEqual(state.writes, ['git@example.org:/org/project.git']);
+});
+
+test('absolute SCP remote paths use a single slash after the browser host', async () => {
+  initRepo('git@example.org:/org/project.git');
+  await run('copyRepositoryUrl', file);
+  assert.deepEqual(state.writes, ['https://example.org/org/project']);
+});

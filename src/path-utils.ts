@@ -24,7 +24,7 @@ export function sanitizeRemote(remoteUrl: string) {
     if (/^[^/:]+:[^/@]*@[^/]+:/.test(value)) {
       return undefined;
     }
-    return /^[^/:\\]+:(?![/\\])/.test(value) ? value.split(/[?#]/, 1)[0] : value;
+    return /^(?![A-Za-z]:[/\\])[^/:\\]+:/.test(value) ? value.split(/[?#]/, 1)[0] : value;
   }
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
     return undefined;
@@ -50,12 +50,14 @@ export function toBrowserUrl(remoteUrl: string) {
   // git@github.com:owner/repository.git
   const scpStyle = !value.includes('://') ? /^(?:[^@]+@)?([^:/]+):(.+)$/.exec(value) : undefined;
   if (scpStyle) {
-    return `https://${scpStyle[1]}/${stripGitSuffix(scpStyle[2])}`;
+    return `https://${scpStyle[1]}/${stripGitSuffix(stripTrailingSlashes(scpStyle[2].replace(/^\/+/, '')))}`;
   }
 
   try {
     const parsed = new URL(value);
-    const repositoryPath = stripGitSuffix(parsed.pathname.replace(/^\/+/, ''));
+    const repositoryPath = stripGitSuffix(
+      stripTrailingSlashes(parsed.pathname).replace(/^\/+/, '')
+    );
     if (parsed.protocol === 'ssh:') {
       return `https://${parsed.host}/${repositoryPath}`;
     }

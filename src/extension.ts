@@ -525,7 +525,7 @@ function selectedLineRange(resource: vscode.Uri) {
 async function git(cwd: string, args: string[]) {
   try {
     const { stdout } = await execFileAsync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
-    return stdout.trim();
+    return stdout.replace(/\r?\n$/, '');
   } catch (error) {
     throw new Error(gitErrorMessage(error, args));
   }
