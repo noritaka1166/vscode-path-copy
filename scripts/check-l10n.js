@@ -1,5 +1,6 @@
 const fs = require('node:fs');
-const ts = require('typescript');
+const ts = require('typescript/ast');
+const { API } = require('typescript/sync');
 
 const locales = ['de', 'es', 'fr', 'ja', 'ko', 'pt-br', 'zh-cn'];
 const errors = [];
@@ -32,24 +33,37 @@ function manifestKeys(manifest) {
 
 function runtimeKeys() {
   const keys = new Set();
-  for (const file of fs.globSync('src/**/*.ts')) {
-    const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
-    function visit(node) {
-      if (
-        ts.isCallExpression(node) &&
-        ['t', 'vscode.l10n.t'].includes(node.expression.getText(source))
-      ) {
-        const message = node.arguments[0];
-        if (message && ts.isStringLiteralLike(message)) {
-          keys.add(message.text);
-        } else {
-          const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
-          errors.push(`${file}:${line + 1}: expected a literal translation key`);
+  const api = new API();
+  try {
+    for (const file of fs.globSync('src/**/*.ts')) {
+      const retained = api.createSourceFile(file, fs.readFileSync(file, 'utf8'));
+      try {
+        const source = retained.sourceFile;
+        function visit(node) {
+          if (
+            ts.isCallExpression(node) &&
+            ['t', 'vscode.l10n.t'].includes(node.expression.getText(source))
+          ) {
+            const message = node.arguments[0];
+            if (
+              message &&
+              (ts.isStringLiteral(message) || ts.isNoSubstitutionTemplateLiteral(message))
+            ) {
+              keys.add(message.text);
+            } else {
+              const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
+              errors.push(`${file}:${line + 1}: expected a literal translation key`);
+            }
+          }
+          node.forEachChild(visit);
         }
+        visit(source);
+      } finally {
+        retained.dispose();
       }
-      ts.forEachChild(node, visit);
     }
-    visit(source);
+  } finally {
+    api.close();
   }
   return keys;
 }

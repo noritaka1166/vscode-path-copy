@@ -31,7 +31,10 @@ test('localization checks report invalid translations and missing source referen
     messages['Path Copy: {0} copied'] = '{1}';
     messages.Copy = undefined;
   });
-  fs.appendFileSync(path.join(dir, 'src/extension.ts'), "\nt('Missing runtime key');\n");
+  fs.appendFileSync(
+    path.join(dir, 'src/extension.ts'),
+    "\nt('Missing runtime key');\nvscode.l10n.t(`Missing template key`);\nt(dynamicKey);\n// t('Comment only');\n"
+  );
   fs.writeFileSync(path.join(dir, 'package.nls.de.json'), '{');
   fs.unlinkSync(path.join(dir, 'l10n/bundle.l10n.es.json'));
 
@@ -43,6 +46,8 @@ test('localization checks report invalid translations and missing source referen
   for (const problem of [
     'missing key "missing.description"',
     'missing key "Missing runtime key"',
+    'missing key "Missing template key"',
+    'expected a literal translation key',
     'unexpected key "extra"',
     'non-empty string for "displayName"',
     'configuration.copyTemplates.markdownDescription" expected placeholders',
@@ -53,4 +58,5 @@ test('localization checks report invalid translations and missing source referen
   ]) {
     assert.ok(result.stderr.includes(problem), result.stderr);
   }
+  assert.ok(!result.stderr.includes('Comment only'), result.stderr);
 });
